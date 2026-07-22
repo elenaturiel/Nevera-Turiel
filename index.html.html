@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>La Nevera</title>
+</head>
+<body>
+
+<div class="bg-decor" aria-hidden="true">
+  <span class="food-item" style="left:6%; top:12%; font-size:34px; --dx:18px; animation-duration:19s;">🍎</span>
+  <span class="food-item" style="left:82%; top:8%; font-size:30px; --dx:-16px; animation-duration:22s; animation-delay:-4s;">🥛</span>
+  <span class="food-item" style="left:15%; top:70%; font-size:38px; --dx:14px; animation-duration:17s; animation-delay:-9s;">🍞</span>
+  <span class="food-item" style="left:70%; top:60%; font-size:32px; --dx:-20px; animation-duration:24s; animation-delay:-2s;">🥕</span>
+  <span class="food-item" style="left:40%; top:5%; font-size:28px; --dx:12px; animation-duration:20s; animation-delay:-12s;">🍋</span>
+  <span class="food-item" style="left:88%; top:35%; font-size:30px; --dx:-14px; animation-duration:18s; animation-delay:-6s;">🧀</span>
+  <span class="food-item" style="left:5%; top:40%; font-size:26px; --dx:16px; animation-duration:21s; animation-delay:-15s;">🥦</span>
+  <span class="food-item" style="left:55%; top:80%; font-size:34px; --dx:-18px; animation-duration:23s; animation-delay:-8s;">🍇</span>
+  <span class="food-item" style="left:28%; top:85%; font-size:28px; --dx:10px; animation-duration:16s; animation-delay:-3s;">🍊</span>
+  <span class="food-item" style="left:63%; top:20%; font-size:30px; --dx:-12px; animation-duration:25s; animation-delay:-18s;">🥚</span>
+</div>
+
+<div id="app" class="app">
+  <header class="app-header">
+    <h1 class="magnet-title" aria-label="La Nevera">
+      <span style="--r:-4deg;--bg:#FCE9A8">L</span><span style="--r:3deg;--bg:#BEE7D0">A</span><span style="--r:-2deg;--bg:#F8C4C4">N</span><span style="--r:5deg;--bg:#C9D8F2">E</span><span style="--r:-3deg;--bg:#BEE7D0">V</span><span style="--r:2deg;--bg:#FCE9A8">E</span><span style="--r:-5deg;--bg:#F8C4C4">R</span><span style="--r:4deg;--bg:#C9D8F2">A</span>
+    </h1>
+    <p class="subtitle">Lista compartida de casa · toca para añadir</p>
+    <div class="who">
+      <span id="whoGreeting" class="who-greeting" hidden>Hola, <b id="whoName"></b> · <button id="whoChange" class="link-btn">cambiar</button></span>
+      <div id="whoForm" class="who-form">
+        <input id="whoInput" type="text" placeholder="¿Cómo te llamas?" maxlength="20" />
+        <button id="whoSave" class="btn-small">Guardar</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="custom-add">
+      <input id="customInput" type="text" placeholder="¿Falta algo más? Escríbelo" list="suggestions" autocomplete="off" />
+      <datalist id="suggestions"></datalist>
+      <button id="addCustomBtn" class="btn-add">Añadir</button>
+    </section>
+
+    <section class="quick-add" id="quickAdd" aria-label="Habituales"></section>
+
+    <section class="quick-add-header">
+      <button id="addHabitualBtn" class="btn-add-habitual">+ Añadir un habitual</button>
+    </section>
+    <div id="addHabitualForm" class="habitual-form" hidden>
+      <input id="habitualName" type="text" placeholder="Nombre del producto" maxlength="30" />
+      <select id="habitualCat">
+        <option value="lacteos">Lácteos y huevos</option>
+        <option value="fruta">Fruta y verdura</option>
+        <option value="carnes">Carnes y pescado</option>
+        <option value="despensa">Despensa</option>
+        <option value="panaderia">Panadería y snacks</option>
+        <option value="especias">Especias y salsas</option>
+        <option value="bebidas">Bebidas</option>
+        <option value="limpieza">Limpieza y hogar</option>
+        <option value="cuidado">Cuidado personal</option>
+        <option value="variadito">Variadito</option>
+      </select>
+      <div class="habitual-form-actions">
+        <button id="habitualSave" class="btn-small">Añadir</button>
+        <button id="habitualCancel" class="link-btn">Cancelar</button>
+      </div>
+    </div>
+
+    <section class="current-list">
+      <div class="list-heading">
+        <h2>En la lista <span id="count" class="count-badge">0</span></h2>
+        <span id="syncNote" class="sync-note"></span>
+      </div>
+      <ul id="listItems"></ul>
+      <p id="emptyState" class="empty" hidden>La lista está vacía. ¡Nevera llena! 🧊</p>
+      <p id="loadingState" class="empty">Cargando la lista…</p>
+    </section>
+  </main>
+
+  <p id="errorNote" class="error-note" hidden></p>
+</div>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Work+Sans:wght@400;500;600&display=swap');
+
+html, body {
+  margin: 0;
+  background: linear-gradient(180deg, #8FD0F2 0%, #BFE6F8 55%, #DFF3FB 100%);
+  min-height: 100%;
+}
+
+.bg-decor {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.food-item {
+  position: absolute;
+  animation-name: float-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  opacity: 0.55;
+  filter: drop-shadow(0 3px 4px rgba(30,60,80,0.12));
+}
+@keyframes float-drift {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(var(--dx, 15px), -34px) rotate(7deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .food-item { animation: none; }
+}
+
+#app {
+  --ink: #2B3A3A;
+  --paper: transparent;
+  --card: #FFFFFF;
+  --green: #6B8F71;
+  --yellow: #E8B84B;
+  --coral: #E4674B;
+  --line: #E1E6E4;
+  font-family: 'Work Sans', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 1;
+}
+#app * { box-sizing: border-box; }
+
+.app-header {
+  text-align: center;
+  margin-bottom: 20px;
+  background: rgba(255,255,255,0.55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  border-radius: 18px;
+  padding: 16px 12px 14px;
+}
+.magnet-title { margin: 0; display: flex; justify-content: center; gap: 4px; flex-wrap: wrap; }
+.magnet-title span {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 26px;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 6px 9px;
+  border-radius: 6px;
+  transform: rotate(var(--r));
+  box-shadow: 0 2px 0 rgba(0,0,0,0.12);
+  display: inline-block;
+}
+.subtitle { margin: 10px 0 14px; font-size: 13px; color: #3E5250; }
+
+.who { min-height: 34px; }
+.who-greeting { font-size: 14px; }
+.link-btn { background: none; border: none; color: var(--green); text-decoration: underline; font-size: 13px; cursor: pointer; padding: 0; font-family: inherit; }
+.who-form { display: flex; gap: 6px; justify-content: center; }
+.who-form input { flex: 1; max-width: 200px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); font-family: inherit; font-size: 14px; }
+.btn-small { background: var(--ink); color: #fff; border: none; border-radius: 8px; padding: 7px 12px; font-size: 13px; cursor: pointer; font-family: inherit; }
+
+.category-block { margin-bottom: 16px; }
+.category-block h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: #5C6B69; margin: 0 0 8px; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.chip:active { transform: scale(0.94); }
+.chip.chip-added { background: var(--green); border-color: var(--green); color: #fff; }
+.chip-delete {
+  border: none; background: none; color: #B7BFBD; font-size: 13px;
+  line-height: 1; cursor: pointer; padding: 0 0 0 2px; font-family: inherit;
+}
+.chip-delete:hover { color: var(--coral); }
+@media (prefers-reduced-motion: reduce) { .chip { transition: none; } }
+
+.quick-add-header { display: flex; justify-content: center; margin-top: 4px; margin-bottom: 14px; }
+.btn-add-habitual {
+  background: none; border: 1.5px dashed var(--line); border-radius: 20px;
+  padding: 8px 16px; font-size: 13px; font-family: inherit; color: #5C6B69; cursor: pointer;
+}
+.btn-add-habitual:active { transform: scale(0.96); }
+.habitual-form {
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.habitual-form input { flex: 1; min-width: 140px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); font-family: inherit; font-size: 14px; }
+.habitual-form select { padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); font-family: inherit; font-size: 14px; background: #fff; }
+.habitual-form-actions { display: flex; gap: 10px; align-items: center; width: 100%; }
+
+.custom-add { display: flex; gap: 8px; margin: 20px 0; }
+.custom-add input { flex: 1; padding: 11px 14px; border-radius: 10px; border: 1.5px solid var(--line); font-family: inherit; font-size: 15px; background: var(--card); }
+.btn-add { background: var(--yellow); border: none; border-radius: 10px; padding: 0 18px; font-weight: 600; font-family: inherit; font-size: 15px; color: var(--ink); cursor: pointer; }
+.btn-add:active { transform: scale(0.96); }
+
+.current-list { margin-top: 8px; }
+.list-heading { display: flex; align-items: center; gap: 8px; }
+.list-heading h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.count-badge { background: var(--ink); color: #fff; border-radius: 999px; padding: 1px 9px; font-size: 12px; }
+.sync-note { font-size: 11px; color: #9AA6A4; margin-left: auto; }
+
+#listItems { list-style: none; margin: 12px 0 0; padding: 0; }
+#listItems li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--card);
+  border-radius: 12px;
+  padding: 11px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+}
+.cat-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.cat-dot.lacteos { background: var(--yellow); }
+.cat-dot.fruta { background: var(--green); }
+.cat-dot.carnes { background: #C97B63; }
+.cat-dot.despensa { background: #6C7A89; }
+.cat-dot.panaderia { background: #D9A066; }
+.cat-dot.especias { background: #9B7EBD; }
+.cat-dot.bebidas { background: #5B8FBF; }
+.cat-dot.limpieza { background: var(--coral); }
+.cat-dot.cuidado { background: #5FAFA0; }
+.cat-dot.variadito { background: #B7BFBD; }
+
+.item-name { flex: 1; font-size: 15px; }
+.item-meta { font-size: 11px; color: #9AA6A4; }
+.check-btn {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 1.5px solid var(--line); background: #fff;
+  cursor: pointer; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: transparent;
+}
+.check-btn:active { transform: scale(0.9); }
+.check-btn:hover { border-color: var(--green); color: var(--green); }
+
+.empty { text-align: center; color: #9AA6A4; font-size: 14px; padding: 24px 0; }
+.error-note { text-align: center; color: var(--coral); font-size: 13px; margin-top: 14px; }
+</style>
+
+<script>
+(function () {
+  // ---- Shared backend: Firebase Realtime Database (no account needed by visitors) ----
+  const FIREBASE_DB_URL = 'https://lista-de-la-compra-4f091-default-rtdb.europe-west1.firebasedatabase.app';
+  const DATA_PATH = 'lista-nevera-data';
+
+  let items = [];
+  let myName = '';
+  let pollTimer = null;
+
+  const el = (id) => document.getElementById(id);
+  const listEl = el('listItems');
+  const emptyEl = el('emptyState');
+  const loadingEl = el('loadingState');
+  const countEl = el('count');
+  const errorEl = el('errorNote');
+  const syncNote = el('syncNote');
+
+  function showError(msg) {
+    errorEl.textContent = msg;
+    errorEl.hidden = false;
+    setTimeout(() => { errorEl.hidden = true; }, 4000);
+  }
+
+  function defaultSharedData() {
+    return {
+      list: [],
+      customChips: { lacteos: [], fruta: [], carnes: [], despensa: [], panaderia: [], especias: [], bebidas: [], limpieza: [], cuidado: [], variadito: [] },
+    };
+  }
+
+  async function loadShared() {
+    const res = await fetch(`${FIREBASE_DB_URL}/${DATA_PATH}.json`);
+    if (!res.ok) throw new Error('firebase get failed');
+    const data = await res.json();
+    return data || defaultSharedData();
+  }
+
+  async function saveShared(data) {
+    const res = await fetch(`${FIREBASE_DB_URL}/${DATA_PATH}.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error('firebase set failed');
+  }
+
+  function render() {
+    listEl.innerHTML = '';
+    countEl.textContent = items.length;
+    emptyEl.hidden = items.length !== 0;
+    loadingEl.hidden = true;
+    items
+      .slice()
+      .sort((a, b) => a.addedAt - b.addedAt)
+      .forEach((item) => {
+        const li = document.createElement('li');
+        const dot = document.createElement('span');
+        dot.className = 'cat-dot ' + (item.category || 'variadito');
+        const name = document.createElement('span');
+        name.className = 'item-name';
+        name.textContent = item.name;
+        const meta = document.createElement('span');
+        meta.className = 'item-meta';
+        meta.textContent = item.addedBy ? item.addedBy : '';
+        const btn = document.createElement('button');
+        btn.className = 'check-btn';
+        btn.setAttribute('aria-label', 'Marcar como comprado: ' + item.name);
+        btn.textContent = '✓';
+        btn.onclick = () => removeItem(item.id);
+        li.append(dot, name, meta, btn);
+        listEl.appendChild(li);
+      });
+  }
+
+  async function loadList(silent) {
+    try {
+      const data = await loadShared();
+      const fresh = data.list || [];
+      if (JSON.stringify(fresh) !== JSON.stringify(items)) {
+        items = fresh;
+        render();
+        if (silent) {
+          syncNote.textContent = 'actualizado';
+          setTimeout(() => { syncNote.textContent = ''; }, 1500);
+        }
+      }
+    } catch (e) {
+      render();
+    }
+  }
+
+  async function addItem(name, category) {
+    name = name.trim();
+    if (!name) return;
+    let data;
+    try {
+      data = await loadShared();
+    } catch (e) {
+      showError('No se ha podido conectar. Revisa tu conexión.');
+      return false;
+    }
+    items = data.list || [];
+    const exists = items.some((i) => i.name.toLowerCase() === name.toLowerCase());
+    if (exists) { render(); return false; }
+    items.push({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      name,
+      category: category || 'variadito',
+      addedBy: myName || '',
+      addedAt: Date.now(),
+    });
+    data.list = items;
+    render();
+    try {
+      await saveShared(data);
+    } catch (e) { showError('No se ha podido guardar. Inténtalo de nuevo.'); }
+    return true;
+  }
+
+  async function removeItem(id) {
+    let data;
+    try {
+      data = await loadShared();
+    } catch (e) { data = { list: items, customChips: customChips }; }
+    items = (data.list || []).filter((i) => i.id !== id);
+    data.list = items;
+    render();
+    try {
+      await saveShared(data);
+    } catch (e) { showError('No se ha podido guardar. Inténtalo de nuevo.'); }
+  }
+
+  // ---- Recent custom items + name: personal, kept in this browser only ----
+  function rememberCustomItem(name) {
+    let recents = [];
+    try { recents = JSON.parse(localStorage.getItem('recent-custom-items') || '[]'); } catch (e) { recents = []; }
+    recents = [name, ...recents.filter((r) => r.toLowerCase() !== name.toLowerCase())].slice(0, 15);
+    localStorage.setItem('recent-custom-items', JSON.stringify(recents));
+    fillSuggestions(recents);
+  }
+
+  function fillSuggestions(recents) {
+    const datalist = el('suggestions');
+    datalist.innerHTML = '';
+    recents.forEach((r) => {
+      const opt = document.createElement('option');
+      opt.value = r;
+      datalist.appendChild(opt);
+    });
+  }
+
+  function loadRecents() {
+    try {
+      fillSuggestions(JSON.parse(localStorage.getItem('recent-custom-items') || '[]'));
+    } catch (e) { /* none yet */ }
+  }
+
+  // ---- Quick-add chips: defaults + shared custom ones ----
+  const DEFAULT_CHIPS = {
+    lacteos: ['Leche', 'Huevos', 'Yogures', 'Queso', 'Mantequilla'],
+    fruta: ['Plátanos', 'Tomates', 'Cebollas', 'Patatas', 'Manzanas', 'Limones', 'Aguacates'],
+    carnes: ['Pollo', 'Carne picada', 'Filetes', 'Salmón', 'Merluza'],
+    despensa: ['Pan', 'Arroz', 'Pasta', 'Aceite de oliva', 'Café', 'Azúcar', 'Legumbres'],
+    panaderia: ['Bollería', 'Galletas', 'Frutos secos', 'Patatas fritas'],
+    especias: ['Sal', 'Pimienta', 'Tomate frito', 'Mahonesa', 'Mostaza'],
+    bebidas: ['Agua', 'Zumo', 'Refrescos', 'Cerveza', 'Vino'],
+    limpieza: ['Papel higiénico', 'Detergente', 'Bolsas de basura', 'Lavavajillas', 'Servilletas'],
+    cuidado: ['Gel de ducha', 'Champú', 'Pasta de dientes', 'Desodorante'],
+    variadito: [],
+  };
+  const CATEGORY_LABELS = {
+    lacteos: 'Lácteos y huevos', fruta: 'Fruta y verdura', carnes: 'Carnes y pescado', despensa: 'Despensa',
+    panaderia: 'Panadería y snacks', especias: 'Especias y salsas', bebidas: 'Bebidas',
+    limpieza: 'Limpieza y hogar', cuidado: 'Cuidado personal', variadito: 'Variadito',
+  };
+  let customChips = defaultSharedData().customChips;
+
+  const quickAddEl = el('quickAdd');
+
+  function renderQuickAdd() {
+    quickAddEl.innerHTML = '';
+    Object.keys(CATEGORY_LABELS).forEach((cat) => {
+      const block = document.createElement('div');
+      block.className = 'category-block';
+      const h2 = document.createElement('h2');
+      h2.textContent = CATEGORY_LABELS[cat];
+      const chipsDiv = document.createElement('div');
+      chipsDiv.className = 'chips';
+
+      (DEFAULT_CHIPS[cat] || []).forEach((name) => chipsDiv.appendChild(makeChip(name, cat, false)));
+      (customChips[cat] || []).forEach((name) => chipsDiv.appendChild(makeChip(name, cat, true)));
+
+      block.append(h2, chipsDiv);
+      quickAddEl.appendChild(block);
+    });
+  }
+
+  function makeChip(name, cat, deletable) {
+    const chip = document.createElement('button');
+    chip.className = 'chip';
+    chip.type = 'button';
+    const label = document.createElement('span');
+    label.textContent = name;
+    chip.appendChild(label);
+    chip.addEventListener('click', async () => {
+      const added = await addItem(name, cat);
+      chip.classList.add('chip-added');
+      setTimeout(() => chip.classList.remove('chip-added'), added !== false ? 900 : 300);
+    });
+    if (deletable) {
+      const del = document.createElement('span');
+      del.className = 'chip-delete';
+      del.textContent = '×';
+      del.setAttribute('role', 'button');
+      del.setAttribute('aria-label', 'Quitar ' + name + ' de habituales');
+      del.addEventListener('click', (e) => { e.stopPropagation(); deleteCustomChip(name, cat); });
+      chip.appendChild(del);
+    }
+    return chip;
+  }
+
+  async function loadCustomChips(silentRender) {
+    try {
+      const data = await loadShared();
+      const fresh = data.customChips || customChips;
+      if (JSON.stringify(fresh) !== JSON.stringify(customChips)) {
+        customChips = fresh;
+        renderQuickAdd();
+      }
+    } catch (e) { if (!silentRender) renderQuickAdd(); }
+  }
+
+  async function addCustomChip(name, cat) {
+    name = name.trim();
+    if (!name) return;
+    let data;
+    try {
+      data = await loadShared();
+    } catch (e) { showError('No se ha podido conectar. Revisa tu conexión.'); return; }
+    customChips = data.customChips || customChips;
+    const allInCat = [...(DEFAULT_CHIPS[cat] || []), ...(customChips[cat] || [])];
+    if (allInCat.some((n) => n.toLowerCase() === name.toLowerCase())) { renderQuickAdd(); return; }
+    customChips[cat] = [...(customChips[cat] || []), name];
+    data.customChips = customChips;
+    renderQuickAdd();
+    try { await saveShared(data); } catch (e) { showError('No se ha podido guardar el habitual.'); }
+  }
+
+  async function deleteCustomChip(name, cat) {
+    let data;
+    try {
+      data = await loadShared();
+    } catch (e) { data = { list: items, customChips: customChips }; }
+    customChips = data.customChips || customChips;
+    customChips[cat] = (customChips[cat] || []).filter((n) => n !== name);
+    data.customChips = customChips;
+    renderQuickAdd();
+    try { await saveShared(data); } catch (e) { showError('No se ha podido guardar.'); }
+  }
+
+  // ---- Add-habitual form wiring ----
+  const addHabitualBtn = el('addHabitualBtn');
+  const addHabitualForm = el('addHabitualForm');
+  const habitualName = el('habitualName');
+  const habitualCat = el('habitualCat');
+
+  addHabitualBtn.addEventListener('click', () => {
+    addHabitualForm.hidden = !addHabitualForm.hidden;
+    if (!addHabitualForm.hidden) habitualName.focus();
+  });
+  el('habitualCancel').addEventListener('click', () => {
+    addHabitualForm.hidden = true;
+    habitualName.value = '';
+  });
+  el('habitualSave').addEventListener('click', async () => {
+    const name = habitualName.value.trim();
+    if (!name) return;
+    await addCustomChip(name, habitualCat.value);
+    habitualName.value = '';
+    addHabitualForm.hidden = true;
+  });
+  habitualName.addEventListener('keydown', (e) => { if (e.key === 'Enter') el('habitualSave').click(); });
+
+  // ---- Custom add ----
+  const customInput = el('customInput');
+  el('addCustomBtn').addEventListener('click', submitCustom);
+  customInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitCustom(); });
+  async function submitCustom() {
+    const val = customInput.value.trim();
+    if (!val) return;
+    await addItem(val, 'variadito');
+    rememberCustomItem(val);
+    customInput.value = '';
+  }
+
+  // ---- Name handling (personal, this browser only) ----
+  const whoGreeting = el('whoGreeting');
+  const whoForm = el('whoForm');
+  const whoInput = el('whoInput');
+  const whoName = el('whoName');
+
+  function loadName() {
+    myName = localStorage.getItem('my-name') || '';
+    if (myName) {
+      whoName.textContent = myName;
+      whoGreeting.hidden = false;
+      whoForm.hidden = true;
+    } else {
+      whoGreeting.hidden = true;
+      whoForm.hidden = false;
+    }
+  }
+
+  el('whoSave').addEventListener('click', () => {
+    const val = whoInput.value.trim();
+    if (!val) return;
+    localStorage.setItem('my-name', val);
+    myName = val;
+    whoName.textContent = myName;
+    whoGreeting.hidden = false;
+    whoForm.hidden = true;
+  });
+  el('whoChange').addEventListener('click', () => {
+    whoInput.value = myName;
+    whoGreeting.hidden = true;
+    whoForm.hidden = false;
+  });
+
+  // ---- Init ----
+  (async function init() {
+    loadName();
+    loadRecents();
+    try {
+      const data = await loadShared();
+      customChips = data.customChips || customChips;
+      items = data.list || [];
+    } catch (e) {
+      showError('No se ha podido conectar con el almacén compartido.');
+    }
+    renderQuickAdd();
+    render();
+    pollTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadList(true);
+        loadCustomChips(true);
+      }
+    }, 6000);
+  })();
+})();
+</script>
+</body>
+</html>
