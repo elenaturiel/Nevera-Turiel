@@ -702,7 +702,7 @@ html, body {
       plus.className = 'padd';
       plus.textContent = '+';
       const img = document.createElement('img');
-      img.src = p.i; img.alt = p.n; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+      img.src = p.i; img.alt = p.n; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.onerror = () => { img.style.visibility = 'hidden'; };
       const nm = document.createElement('span');
       nm.className = 'pname'; nm.textContent = p.n;
       const pr = document.createElement('span');
