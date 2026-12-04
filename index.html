@@ -90,6 +90,11 @@
       <ul id="listItems"></ul>
       <p id="emptyState" class="empty" hidden>La lista está vacía. ¡Nevera llena! 🧊</p>
       <p id="loadingState" class="empty">Cargando la lista…</p>
+      <div id="exportBar" class="export-bar" hidden>
+        <button id="exportPng" class="btn-finish">✅ Terminada · Descargar foto</button>
+        <button id="exportPrint" class="btn-small">Imprimir / PDF</button>
+        <p id="exportNote" class="finder-status"></p>
+      </div>
     </section>
   </main>
 
@@ -301,6 +306,16 @@ html, body {
 .pcard .pbottom { display: flex; justify-content: center; margin-top: auto; }
 .pcard .padd-btn { background: var(--yellow); border: none; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 13px; font-family: inherit; cursor: pointer; color: var(--ink); }
 .pcard.in-list { cursor: default; }
+.export-bar { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn-finish { background: var(--green); color: #fff; border: none; border-radius: 10px; padding: 11px 16px; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.btn-finish:active { transform: scale(.96); }
+.export-bar .finder-status { width: 100%; margin: 0; }
+@media print {
+  .bg-decor, .app-header, .finder, .custom-add, .quick-add, .quick-add-header, .habitual-form, .export-bar, .check-btn, .stepper button, .sync-note, .error-note { display: none !important; }
+  body { background: #fff !important; }
+  #listItems li { break-inside: avoid; }
+  .stepper .qty::before { content: '× '; }
+}
 </style>
 
 <script>
@@ -354,6 +369,7 @@ html, body {
     listEl.innerHTML = '';
     countEl.textContent = items.length;
     emptyEl.hidden = items.length !== 0;
+    el('exportBar').hidden = items.length === 0;
     loadingEl.hidden = true;
     items
       .slice()
@@ -780,6 +796,99 @@ html, body {
     document.querySelectorAll('.store-pill').forEach((x) => x.classList.toggle('active', x === b));
     runFinder(true);
   });
+
+  // ---- Exportar la lista terminada como foto (PNG) ----
+  function loadImg(src) {
+    return new Promise((resolve) => {
+      if (!src) return resolve(null);
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = src;
+    });
+  }
+
+  function wrapText(ctx, text, maxW, maxLines) {
+    const words = text.split(' '), lines = [];
+    let cur = '';
+    for (const w of words) {
+      const t = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+    }
+    if (cur) lines.push(cur);
+    if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = lines[maxLines - 1].replace(/.{0,2}$/, '…'); }
+    return lines;
+  }
+
+  async function exportListPng() {
+    const note = el('exportNote');
+    if (!items.length) return;
+    note.textContent = 'Preparando la foto…';
+    // Agrupar por supermercado para ir pasillo a pasillo
+    const order = ['mercadona', 'dia', 'eroski', 'eci', ''];
+    const groups = {};
+    items.slice().sort((a, b) => a.addedAt - b.addedAt).forEach((i) => { (groups[i.store || ''] = groups[i.store || ''] || []).push(i); });
+    const keys = order.filter((k) => groups[k]);
+    const imgs = new Map();
+    await Promise.all(items.map(async (i) => imgs.set(i.id, await loadImg(i.img))));
+
+    const W = 800, ROW = 112, HEAD = 56, PAD = 24;
+    const H = 130 + keys.reduce((h, k) => h + HEAD + groups[k].length * ROW, 0) + 90;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#2B3B3A'; ctx.font = '700 38px "Baloo 2", sans-serif';
+    ctx.fillText('Lista de la compra', PAD, 56);
+    ctx.font = '400 20px "Work Sans", sans-serif'; ctx.fillStyle = '#5C6B69';
+    const units = items.reduce((n, i) => n + (i.qty || 1), 0);
+    ctx.fillText(new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' + items.length + ' productos · ' + units + ' unidades', PAD, 92);
+
+    const colors = { mercadona: '#00A859', dia: '#D8232A', eroski: '#E4002B', eci: '#007A3D', '': '#6C7A89' };
+    let y = 130, total = 0, hasPrice = false, missing = 0;
+    for (const k of keys) {
+      ctx.fillStyle = colors[k]; ctx.fillRect(PAD, y, W - PAD * 2, 40);
+      ctx.fillStyle = '#fff'; ctx.font = '700 22px "Work Sans", sans-serif';
+      ctx.fillText(k ? (STORE_LABELS[k] || k) : 'Otros', PAD + 14, y + 28);
+      y += HEAD;
+      for (const it of groups[k]) {
+        const q = it.qty || 1;
+        ctx.strokeStyle = '#2B3B3A'; ctx.lineWidth = 3; ctx.strokeRect(PAD, y + 36, 32, 32);   // casilla para marcar
+        const im = imgs.get(it.id);
+        if (im) { ctx.drawImage(im, PAD + 48, y + 6, 100, 100); }
+        else { ctx.fillStyle = '#F1F1EC'; ctx.fillRect(PAD + 48, y + 6, 100, 100); ctx.fillStyle = '#9AA6A4'; ctx.font = '40px sans-serif'; ctx.fillText('🛒', PAD + 78, y + 70); }
+        ctx.fillStyle = '#2B3B3A'; ctx.font = '500 22px "Work Sans", sans-serif';
+        wrapText(ctx, it.name, W - PAD - 48 - 100 - 24 - 150, 3).forEach((ln, n) => ctx.fillText(ln, PAD + 164, y + 38 + n * 28));
+        ctx.font = '700 34px "Work Sans", sans-serif'; ctx.textAlign = 'right';
+        ctx.fillText('× ' + q, W - PAD, y + 52);
+        if (it.price != null) { ctx.font = '400 18px "Work Sans", sans-serif'; ctx.fillStyle = '#5C6B69'; ctx.fillText((it.price * q).toFixed(2).replace('.', ',') + ' €', W - PAD, y + 82); total += it.price * q; hasPrice = true; } else missing++;
+        ctx.textAlign = 'left';
+        ctx.strokeStyle = '#E3E6E4'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(PAD, y + ROW - 1); ctx.lineTo(W - PAD, y + ROW - 1); ctx.stroke();
+        y += ROW;
+      }
+    }
+    if (hasPrice) {
+      ctx.fillStyle = '#2B3B3A'; ctx.font = '700 26px "Work Sans", sans-serif'; ctx.textAlign = 'right';
+      ctx.fillText('Total aprox.: ' + total.toFixed(2).replace('.', ',') + ' €' + (missing ? ' (+ ' + missing + ' sin precio)' : ''), W - PAD, y + 50);
+      ctx.textAlign = 'left';
+    }
+    c.toBlob(async (blob) => {
+      if (!blob) { note.textContent = 'No se pudo generar la foto. Prueba con Imprimir / PDF.'; return; }
+      const file = new File([blob], 'lista-compra.png', { type: 'image/png' });
+      const noPhoto = items.filter((i) => i.img && !imgs.get(i.id)).length;
+      const extra = noPhoto ? ' ' + noPhoto + ' producto(s) sin foto (su súper no la permite aquí); con Imprimir / PDF sí salen.' : '';
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Lista de la compra' }); note.textContent = 'Lista compartida.' + extra; return; } catch (e) { /* cancelado: descargamos */ }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'lista-compra.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      note.textContent = 'Foto descargada: lista-compra.png.' + extra;
+    }, 'image/png');
+  }
+  el('exportPng').addEventListener('click', exportListPng);
+  el('exportPrint').addEventListener('click', () => window.print());
 
   // ---- Init ----
   (async function init() {
