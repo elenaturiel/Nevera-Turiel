@@ -44,6 +44,7 @@
         <button type="button" class="store-pill" data-store="mercadona">Mercadona</button>
         <button type="button" class="store-pill" data-store="dia">Dia</button>
         <button type="button" class="store-pill" data-store="eroski" disabled title="Eroski bloquea la descarga automática de su catálogo">Eroski</button>
+        <button type="button" class="store-pill" data-store="eci" disabled title="El Corte Inglés bloquea la descarga automática de su catálogo">El Corte Inglés</button>
       </div>
       <p id="finderStatus" class="finder-status"></p>
       <div id="finderResults" class="finder-grid"></div>
@@ -293,6 +294,13 @@ html, body {
 .item-store { font-size: 10px; font-weight: 700; color: #fff; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
 .item-store.mercadona { background: #00A859; } .item-store.dia { background: #D8232A; } .item-store.eroski { background: #E4002B; }
 .item-price { font-size: 12px; color: #5C6B69; display: block; }
+.stepper { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.stepper button { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; font-size: 17px; line-height: 1; cursor: pointer; font-family: inherit; color: var(--ink); padding: 0; }
+.stepper button:active { transform: scale(.9); }
+.stepper .qty { min-width: 24px; text-align: center; font-weight: 600; font-size: 14px; }
+.pcard .pbottom { display: flex; justify-content: center; margin-top: auto; }
+.pcard .padd-btn { background: var(--yellow); border: none; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 13px; font-family: inherit; cursor: pointer; color: var(--ink); }
+.pcard.in-list { cursor: default; }
 </style>
 
 <script>
@@ -386,9 +394,12 @@ html, body {
           img.referrerPolicy = 'no-referrer';
           li.append(img);
         }
-        li.append(dot, name, meta, btn);
+        const qty = item.qty || 1;
+        const step = makeStepper(qty, item.name, (d) => changeQty(item.id, d));
+        li.append(dot, name, meta, step, btn);
         listEl.appendChild(li);
       });
+    if (typeof finderMatches !== 'undefined' && finderMatches.length) renderFinder();
   }
 
   async function loadList(silent) {
@@ -435,6 +446,44 @@ html, body {
       await saveShared(data);
     } catch (e) { showError('No se ha podido guardar. Inténtalo de nuevo.'); }
     return true;
+  }
+
+  function makeStepper(qty, name, onChange) {
+    const wrap = document.createElement('span');
+    wrap.className = 'stepper';
+    const minus = document.createElement('button');
+    minus.type = 'button'; minus.textContent = '−';
+    minus.setAttribute('aria-label', 'Quitar una unidad de ' + name);
+    const num = document.createElement('span');
+    num.className = 'qty'; num.textContent = qty;
+    const plus = document.createElement('button');
+    plus.type = 'button'; plus.textContent = '+';
+    plus.setAttribute('aria-label', 'Añadir una unidad de ' + name);
+    minus.addEventListener('click', (e) => { e.stopPropagation(); onChange(-1); });
+    plus.addEventListener('click', (e) => { e.stopPropagation(); onChange(1); });
+    wrap.append(minus, num, plus);
+    return wrap;
+  }
+
+  // Cambia las unidades de un producto (por id). Si baja de 1, se quita de la lista.
+  async function changeQty(id, delta) {
+    let data;
+    try { data = await loadShared(); } catch (e) { showError('No se ha podido conectar. Revisa tu conexión.'); return; }
+    items = data.list || [];
+    const it = items.find((i) => i.id === id);
+    if (!it) { render(); return; }
+    it.qty = (it.qty || 1) + delta;
+    if (it.qty < 1) items = items.filter((i) => i.id !== id);
+    data.list = items;
+    render();
+    try { await saveShared(data); } catch (e) { showError('No se ha podido guardar. Inténtalo de nuevo.'); }
+  }
+
+  // Desde el buscador: añade el producto o suma/resta una unidad si ya está.
+  async function changeProductQty(p, delta) {
+    const found = items.find((i) => i.name.toLowerCase() === p.n.toLowerCase());
+    if (found) return changeQty(found.id, delta);
+    if (delta > 0) await addItem(p.n, 'variadito', { store: p.s, img: p.i, price: p.p, qty: 1 });
   }
 
   async function removeItem(id) {
@@ -690,28 +739,31 @@ html, body {
     finderResults.innerHTML = '';
     const total = finderMatches.length;
     finderStatus.textContent = total ? total + ' producto' + (total === 1 ? '' : 's') : 'Sin resultados.';
-    const inList = new Set(items.map((i) => i.name.toLowerCase()));
+    const qtyByName = new Map(items.map((i) => [i.name.toLowerCase(), i.qty || 1]));
     finderMatches.slice(0, finderShown).forEach((p) => {
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'pcard' + (inList.has(p.n.toLowerCase()) ? ' in-list' : '');
+      const card = document.createElement('div');
+      const q = qtyByName.get(p.n.toLowerCase()) || 0;
+      card.className = 'pcard' + (q ? ' in-list' : '');
       const badge = document.createElement('span');
       badge.className = 'store-badge ' + p.s;
       badge.textContent = STORE_LABELS[p.s];
-      const plus = document.createElement('span');
-      plus.className = 'padd';
-      plus.textContent = '+';
       const img = document.createElement('img');
       img.src = p.i; img.alt = p.n; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.onerror = () => { img.style.visibility = 'hidden'; };
       const nm = document.createElement('span');
       nm.className = 'pname'; nm.textContent = p.n;
       const pr = document.createElement('span');
       pr.className = 'pprice'; pr.textContent = p.p != null ? p.p.toFixed(2).replace('.', ',') + ' €' : '';
-      card.append(badge, plus, img, nm, pr);
-      card.addEventListener('click', async () => {
-        const ok = await addItem(p.n, 'variadito', { store: p.s, img: p.i, price: p.p });
-        if (ok !== false) card.classList.add('in-list');
-      });
+      const bottom = document.createElement('div');
+      bottom.className = 'pbottom';
+      if (q) {
+        bottom.appendChild(makeStepper(q, p.n, (d) => changeProductQty(p, d)));
+      } else {
+        const add = document.createElement('button');
+        add.type = 'button'; add.className = 'padd-btn'; add.textContent = '+ Añadir';
+        add.addEventListener('click', () => changeProductQty(p, 1));
+        bottom.appendChild(add);
+      }
+      card.append(badge, img, nm, pr, bottom);
       finderResults.appendChild(card);
     });
     finderMore.hidden = total <= finderShown;
