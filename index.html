@@ -36,6 +36,20 @@
   </header>
 
   <main>
+    <section class="finder" aria-label="Buscar productos en supermercados">
+      <h2 class="finder-title">🔍 Buscar en los súper</h2>
+      <input id="finderInput" type="search" placeholder="Busca un producto: queso, leche, galletas…" autocomplete="off" />
+      <div class="store-filter" id="storeFilter" role="group" aria-label="Filtrar por supermercado">
+        <button type="button" class="store-pill active" data-store="all">Todos</button>
+        <button type="button" class="store-pill" data-store="mercadona">Mercadona</button>
+        <button type="button" class="store-pill" data-store="dia">Dia</button>
+        <button type="button" class="store-pill" data-store="eroski" disabled title="Eroski bloquea la descarga automática de su catálogo">Eroski</button>
+      </div>
+      <p id="finderStatus" class="finder-status"></p>
+      <div id="finderResults" class="finder-grid"></div>
+      <button id="finderMore" class="btn-small finder-more" hidden>Ver más</button>
+    </section>
+
     <section class="custom-add">
       <input id="customInput" type="text" placeholder="¿Falta algo más? Escríbelo" list="suggestions" autocomplete="off" />
       <datalist id="suggestions"></datalist>
@@ -253,6 +267,32 @@ html, body {
 
 .empty { text-align: center; color: #9AA6A4; font-size: 14px; padding: 24px 0; }
 .error-note { text-align: center; color: var(--coral); font-size: 13px; margin-top: 14px; }
+
+.finder { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 16px 0; }
+.finder-title { font-size: 15px; margin: 0 0 10px; font-weight: 600; }
+#finderInput { width: 100%; box-sizing: border-box; padding: 11px 14px; border-radius: 10px; border: 1.5px solid var(--line); font-family: inherit; font-size: 15px; }
+.store-filter { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 4px; }
+.store-pill { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-family: inherit; cursor: pointer; color: var(--ink); }
+.store-pill.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+.store-pill:disabled { opacity: .45; cursor: not-allowed; text-decoration: line-through; }
+.finder-status { font-size: 12px; color: #5C6B69; margin: 6px 0; min-height: 14px; }
+.finder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.pcard { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; font-family: inherit; text-align: left; color: var(--ink); }
+.pcard:active { transform: scale(.97); }
+.pcard.in-list { border-color: var(--green); box-shadow: 0 0 0 2px var(--green) inset; }
+.pcard img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 8px; background: #F6F6F3; }
+.pcard .pname { font-size: 12px; line-height: 1.25; min-height: 30px; }
+.pcard .pprice { font-size: 13px; font-weight: 600; }
+.store-badge { position: absolute; top: 6px; left: 6px; font-size: 10px; font-weight: 700; color: #fff; padding: 2px 7px; border-radius: 999px; }
+.store-badge.mercadona { background: #00A859; }
+.store-badge.dia { background: #D8232A; }
+.store-badge.eroski { background: #E4002B; }
+.pcard .padd { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; background: var(--yellow); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; }
+.finder-more { display: block; margin: 12px auto 0; }
+.item-thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: contain; background: #F6F6F3; flex-shrink: 0; }
+.item-store { font-size: 10px; font-weight: 700; color: #fff; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+.item-store.mercadona { background: #00A859; } .item-store.dia { background: #D8232A; } .item-store.eroski { background: #E4002B; }
+.item-price { font-size: 12px; color: #5C6B69; display: block; }
 </style>
 
 <script>
@@ -317,6 +357,18 @@ html, body {
         const name = document.createElement('span');
         name.className = 'item-name';
         name.textContent = item.name;
+        if (item.store) {
+          const tag = document.createElement('span');
+          tag.className = 'item-store ' + item.store;
+          tag.textContent = STORE_LABELS[item.store] || item.store;
+          name.appendChild(tag);
+          if (item.price != null) {
+            const pr = document.createElement('span');
+            pr.className = 'item-price';
+            pr.textContent = item.price.toFixed(2).replace('.', ',') + ' €';
+            name.appendChild(pr);
+          }
+        }
         const meta = document.createElement('span');
         meta.className = 'item-meta';
         meta.textContent = item.addedBy ? item.addedBy : '';
@@ -325,6 +377,15 @@ html, body {
         btn.setAttribute('aria-label', 'Marcar como comprado: ' + item.name);
         btn.textContent = '✓';
         btn.onclick = () => removeItem(item.id);
+        if (item.img) {
+          const img = document.createElement('img');
+          img.className = 'item-thumb';
+          img.src = item.img;
+          img.alt = item.name;
+          img.loading = 'lazy';
+          img.referrerPolicy = 'no-referrer';
+          li.append(img);
+        }
         li.append(dot, name, meta, btn);
         listEl.appendChild(li);
       });
@@ -347,7 +408,7 @@ html, body {
     }
   }
 
-  async function addItem(name, category) {
+  async function addItem(name, category, extra) {
     name = name.trim();
     if (!name) return;
     let data;
@@ -366,6 +427,7 @@ html, body {
       category: category || 'variadito',
       addedBy: myName || '',
       addedAt: Date.now(),
+      ...(extra || {}),
     });
     data.list = items;
     render();
@@ -582,6 +644,89 @@ html, body {
     whoInput.value = myName;
     whoGreeting.hidden = true;
     whoForm.hidden = false;
+  });
+
+  // ---- Buscador de productos de supermercado (catalog.json) ----
+  const STORE_LABELS = { mercadona: 'Mercadona', dia: 'Dia', eroski: 'Eroski' };
+  const PAGE = 40;
+  let catalog = null, catalogPromise = null, finderStore = 'all', finderShown = PAGE, finderMatches = [];
+  const finderInput = el('finderInput'), finderResults = el('finderResults'), finderStatus = el('finderStatus'), finderMore = el('finderMore');
+
+  const norm = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  function loadCatalog() {
+    if (!catalogPromise) {
+      finderStatus.textContent = 'Cargando catálogo…';
+      catalogPromise = fetch('catalog.json')
+        .then((r) => { if (!r.ok) throw new Error('catalog'); return r.json(); })
+        .then((d) => { catalog = d.items.map((p) => ({ ...p, k: norm(p.n) })); finderStatus.textContent = ''; return catalog; })
+        .catch(() => { finderStatus.textContent = 'No se pudo cargar el catálogo de productos.'; catalogPromise = null; return []; });
+    }
+    return catalogPromise;
+  }
+
+  function score(p, tokens, q) {
+    if (p.k.startsWith(q)) return 0;
+    if (p.k.includes(' ' + q)) return 1;
+    return tokens.every((t) => p.k.includes(' ' + t) || p.k.startsWith(t)) ? 2 : 3;
+  }
+
+  async function runFinder(resetPage) {
+    const q = norm(finderInput.value.trim());
+    if (resetPage) finderShown = PAGE;
+    if (!q) { finderResults.innerHTML = ''; finderStatus.textContent = ''; finderMore.hidden = true; return; }
+    await loadCatalog();
+    if (!catalog) return;
+    const tokens = q.split(/\s+/);
+    finderMatches = catalog
+      .filter((p) => (finderStore === 'all' || p.s === finderStore) && tokens.every((t) => p.k.includes(t)))
+      .map((p) => [score(p, tokens, q), p])
+      .sort((a, b) => a[0] - b[0] || a[1].n.length - b[1].n.length)
+      .map((x) => x[1]);
+    renderFinder();
+  }
+
+  function renderFinder() {
+    finderResults.innerHTML = '';
+    const total = finderMatches.length;
+    finderStatus.textContent = total ? total + ' producto' + (total === 1 ? '' : 's') : 'Sin resultados.';
+    const inList = new Set(items.map((i) => i.name.toLowerCase()));
+    finderMatches.slice(0, finderShown).forEach((p) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'pcard' + (inList.has(p.n.toLowerCase()) ? ' in-list' : '');
+      const badge = document.createElement('span');
+      badge.className = 'store-badge ' + p.s;
+      badge.textContent = STORE_LABELS[p.s];
+      const plus = document.createElement('span');
+      plus.className = 'padd';
+      plus.textContent = '+';
+      const img = document.createElement('img');
+      img.src = p.i; img.alt = p.n; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+      const nm = document.createElement('span');
+      nm.className = 'pname'; nm.textContent = p.n;
+      const pr = document.createElement('span');
+      pr.className = 'pprice'; pr.textContent = p.p != null ? p.p.toFixed(2).replace('.', ',') + ' €' : '';
+      card.append(badge, plus, img, nm, pr);
+      card.addEventListener('click', async () => {
+        const ok = await addItem(p.n, 'variadito', { store: p.s, img: p.i, price: p.p });
+        if (ok !== false) card.classList.add('in-list');
+      });
+      finderResults.appendChild(card);
+    });
+    finderMore.hidden = total <= finderShown;
+  }
+
+  let finderTimer;
+  finderInput.addEventListener('input', () => { clearTimeout(finderTimer); finderTimer = setTimeout(() => runFinder(true), 150); });
+  finderInput.addEventListener('focus', loadCatalog, { once: true });
+  finderMore.addEventListener('click', () => { finderShown += PAGE; renderFinder(); });
+  el('storeFilter').addEventListener('click', (e) => {
+    const b = e.target.closest('.store-pill');
+    if (!b || b.disabled) return;
+    finderStore = b.dataset.store;
+    document.querySelectorAll('.store-pill').forEach((x) => x.classList.toggle('active', x === b));
+    runFinder(true);
   });
 
   // ---- Init ----
